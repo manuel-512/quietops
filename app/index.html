@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuietOps — Only speaks when money is leaking</title>
+<meta property="og:title" content="QuietOps — Only speaks when money is leaking">
+<meta property="og:description" content="Exceptions ranked by dollars leaking per hour, evidence and reversible fixes inline. $0/month on AWS Amplify free tier.">
+<meta name="description" content="An operations dashboard that folds normal metrics away and ranks exceptions by dollars leaking per hour, with evidence and reversible fixes inline.">
+<style>
+:root{--bg:#f7f7f5;--panel:#fff;--ink:#17181a;--muted:#6b6f76;--faint:#9aa0a8;--line:#e6e6e1;--red:#c0392b;--redbg:#fdf1ef;--amber:#9a6a00;--amberbg:#fdf6e3;--green:#1e7d46;--greenbg:#edf7f1;--radius:10px}
+*{box-sizing:border-box}html,body{margin:0}body{font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+.num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+a{color:inherit}button{font:inherit;cursor:pointer}
+.top{position:sticky;top:0;z-index:20;background:rgba(247,247,245,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.topin{max-width:1180px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;gap:14px}
+.logo{font-weight:700;letter-spacing:-.02em;font-size:16px}.logo span{color:var(--red)}
+.tag{color:var(--muted);font-size:13px}
+.spacer{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:4px 10px;font-size:12px;color:var(--muted)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--green)}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:7px 12px;font-size:13px;font-weight:550}
+.btn:hover{border-color:#cfcfc8}.btn.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn.danger{background:var(--red);border-color:var(--red);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 20px 64px}
+.verdict{display:flex;flex-wrap:wrap;align-items:flex-end;gap:18px;margin:6px 0 4px}
+h1{font-size:34px;line-height:1.12;letter-spacing:-.025em;margin:0;font-weight:720}
+h1 .quiet{color:var(--faint);font-weight:600}
+.leak{margin-left:auto;text-align:right}
+.leak .big{font-size:30px;font-weight:720;letter-spacing:-.02em;color:var(--red)}
+.leak .sub{color:var(--muted);font-size:12.5px}
+.subline{color:var(--muted);margin:8px 0 22px;max-width:720px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:1fr}.leak{margin-left:0;text-align:left}h1{font-size:27px}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius)}
+.cardhead{display:flex;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.cardhead h2{font-size:13px;margin:0;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:650}
+input[type=search],select{border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:inherit;font-size:13px;background:#fff}
+.row{border-bottom:1px solid var(--line)}.row:last-child{border-bottom:0}
+.rowmain{display:grid;grid-template-columns:10px minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:14px 16px;cursor:pointer;width:100%;background:none;border:0;text-align:left}
+.rowmain:hover{background:#fbfbfa}.row.sel .rowmain{background:#fbfbfa}
+.sev{width:8px;height:8px;border-radius:50%}.sev.critical{background:var(--red)}.sev.warning{background:#d9a400}
+.rtitle{font-weight:620;letter-spacing:-.01em}
+.rmeta{color:var(--muted);font-size:12.5px;margin-top:2px}
+.rmeta b{color:var(--ink);font-weight:600}
+.loss{text-align:right}.loss .v{font-weight:720;font-size:16px}.loss .u{color:var(--muted);font-size:11.5px}
+.owner{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12.5px;min-width:92px}
+.avatar{width:24px;height:24px;border-radius:50%;background:#ecece8;color:#555;display:grid;place-items:center;font-size:10.5px;font-weight:700}
+@media(max-width:640px){.owner{display:none}.rowmain{grid-template-columns:10px minmax(0,1fr) auto}.tag{display:none}.topin{flex-wrap:wrap;padding:10px 14px}.wrap{padding:20px 14px 48px}}
+.detail{padding:4px 16px 18px 38px;display:none}.row.open .detail{display:block}
+.detailgrid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px}
+@media(max-width:760px){.detailgrid{grid-template-columns:1fr}.detail{padding-left:16px}}
+.dlabel{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);font-weight:650;margin:10px 0 6px}
+.hyp{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:13px}
+.hyp:last-child{border-bottom:0}.conf{color:var(--muted);white-space:nowrap}
+.check{font-size:13px;color:var(--muted);padding:3px 0}.check::before{content:"✓ ";color:var(--green);font-weight:700}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center}
+.note{color:var(--muted);font-size:12.5px}
+.side .card{margin-bottom:18px}
+.qrow{display:flex;justify-content:space-between;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);font-size:13px}
+.qrow:last-child{border-bottom:0}.qrow .m{color:var(--muted)}.qrow .v{font-weight:620}
+.ok{color:var(--green);font-weight:650}
+.log{padding:8px 16px 14px;font-size:12.5px;color:var(--muted)}
+.log div{padding:6px 0;border-bottom:1px dashed var(--line)}.log div:last-child{border-bottom:0}
+.log b{color:var(--ink);font-weight:600}
+.empty{padding:56px 24px;text-align:center}
+.empty .big{font-size:24px;font-weight:720;letter-spacing:-.02em}
+.empty p{color:var(--muted);margin:8px auto 18px;max-width:420px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;border-radius:10px;padding:11px 14px;display:flex;gap:14px;align-items:center;opacity:0;pointer-events:none;transition:.22s;z-index:50;max-width:min(92vw,560px);font-size:13.5px}
+.toast.show{opacity:1;transform:translateX(-50%);pointer-events:auto}
+.toast button{background:none;border:0;color:#fff;font-weight:700;text-decoration:underline}
+.foot{color:var(--faint);font-size:12.5px;margin-top:26px;display:flex;gap:16px;flex-wrap:wrap}
+kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;font:11px ui-monospace,monospace;background:#fff;color:var(--muted)}
+.banner{display:none;margin:0 0 16px;padding:11px 14px;border-radius:var(--radius);font-size:13.5px}
+.banner.err{display:block;background:var(--redbg);color:#7c241a;border:1px solid #f0d2cd}
+.banner.okb{display:block;background:var(--greenbg);color:#14532d;border:1px solid #cde8d8}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+</style>
+</head>
+<body>
+<header class="top"><div class="topin">
+  <div class="logo">Quiet<span>Ops</span></div>
+  <div class="tag">Only speaks when money is leaking.</div>
+  <div class="spacer"></div>
+  <span class="pill"><span class="dot"></span><span id="workspaceLabel">Sample workspace</span></span>
+  <span class="pill num" title="Runs on the AWS Amplify free tier">$0 / month</span>
+  <button class="btn" id="importBtn">Import CSV</button>
+  <input type="file" id="fileInput" accept=".csv,text/csv" hidden>
+  <button class="btn" id="exportBtn">Export audit</button>
+</div></header>
+
+<main class="wrap">
+  <div class="banner" id="banner" role="status"></div>
+  <section class="verdict">
+    <h1 id="headline">—</h1>
+    <div class="leak"><div class="big num" id="leakTotal">—</div><div class="sub">estimated loss per hour, if nothing changes</div></div>
+  </section>
+  <p class="subline">Normal metrics are folded away on the right. What remains is a queue of exceptions, ranked by what they cost — each with its evidence and a reversible fix, in the row where you found it.</p>
+
+  <div class="grid">
+    <section class="card" aria-label="Exception queue">
+      <div class="cardhead">
+        <h2>Needs you</h2><span class="pill num" id="queueCount"></span>
+        <div class="spacer"></div>
+        <input type="search" id="search" placeholder="Search exceptions…" aria-label="Search exceptions">
+        <select id="sevFilter" aria-label="Filter by severity">
+          <option value="">All severities</option><option value="critical">Critical</option><option value="warning">Warning</option>
+        </select>
+        <select id="sortSel" aria-label="Sort queue">
+          <option value="loss">Sort: loss / hr</option><option value="age">Sort: oldest first</option>
+        </select>
+      </div>
+      <div id="queue"></div>
+      <div id="emptyState" class="empty" hidden>
+        <div class="big">Nothing needs you.</div>
+        <p>Every exception is resolved or snoozed. QuietOps will stay quiet until something starts leaking again.</p>
+        <button class="btn primary" id="resetBtn">Restore sample workspace</button>
+      </div>
+    </section>
+
+    <aside class="side">
+      <section class="card" aria-label="Quietly running">
+        <div class="cardhead"><h2>Quietly running</h2><span class="ok" style="margin-left:auto;font-size:12.5px">● normal</span></div>
+        <div id="quietList"></div>
+      </section>
+      <section class="card" aria-label="Audit log">
+        <div class="cardhead"><h2>Audit log</h2></div>
+        <div class="log" id="auditLog"></div>
+      </section>
+    </aside>
+  </div>
+
+  <div class="foot">
+    <span><kbd>J</kbd>/<kbd>K</kbd> move · <kbd>Enter</kbd> evidence · <kbd>R</kbd> apply fix</span>
+    <span>CSV format: <span class="num">title,cause,loss_per_hour,owner,severity,age_minutes</span></span>
+    <span>State is stored in your browser. No account, no tracking.</span>
+  </div>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+"use strict";
+const SAMPLE = {
+  workspace: "Sample workspace",
+  exceptions: [
+    {id:"INC-2417",title:"Checkout payment failures spiked",cause:"Primary payment channel timeout rate 8.2% (baseline 0.4%)",loss:6200,owner:"M. Chen",severity:"critical",age:47,metric:"Failure rate %",today:[0.4,0.5,0.4,0.6,1.2,3.8,6.9,8.2],baseline:[0.4,0.4,0.5,0.4,0.4,0.5,0.4,0.4],threshold:1.5,fix:"Switch to backup payment channel",fixNote:"Reversible in one click · preflight passed · ~30 seconds",hypotheses:[["Channel provider regional timeout",82],["Expired API credential",11],["Traffic surge overload",7]]},
+    {id:"INC-2419",title:"Ad spend burning with zero conversions",cause:"Campaign C-88 landing page returns 404 since 09:12",loss:1850,owner:"J. Park",severity:"critical",age:96,metric:"Spend / hr ($)",today:[210,205,198,202,199,204,201,198],baseline:[205,200,196,201,198,203,200,197],threshold:null,fix:"Pause campaign C-88",fixNote:"Reversible · budget preserved · owner notified",hypotheses:[["Landing page deleted in last deploy",91],["Tracking tag broken",6],["Audience exhausted",3]]},
+    {id:"INC-2421",title:"Inventory sync stale for 3 stores",cause:"Sync job failing on SKU batch 14 — last success 2h ago",loss:940,owner:"A. Ruiz",severity:"warning",age:128,metric:"Stale SKUs",today:[0,0,12,40,86,140,205,268],baseline:[0,2,0,1,0,2,1,0],threshold:50,fix:"Replay sync from last good checkpoint",fixNote:"Idempotent replay · no orders touched",hypotheses:[["Malformed SKU record blocks batch",74],["API rate limit",18],["Clock drift",8]]},
+    {id:"INC-2423",title:"Refund queue breaching 24h promise",cause:"31 refunds waiting, oldest 26h — two agents out sick",loss:410,owner:"S. Novak",severity:"warning",age:1560,metric:"Waiting refunds",today:[4,6,9,13,18,24,28,31],baseline:[3,4,3,5,4,3,4,3],threshold:15,fix:"Auto-approve refunds under $25",fixNote:"Policy-checked · 19 of 31 qualify · fully logged",hypotheses:[["Staffing gap",88],["Payment provider delay",9],["Fraud review backlog",3]]}
+  ],
+  quiet: [["Orders today","1,284 · +6% vs yesterday"],["Storefront uptime","99.98% · 30 days"],["Email deliverability","98.1%"],["Warehouse pick accuracy","99.6%"],["Support first response","11 min median"],["122 other checks","folded — all normal"]],
+  audit: [{t:"09:41",text:"<b>System</b> folded 122 normal checks into Quietly running."},{t:"09:12",text:"<b>System</b> raised INC-2419 — landing page 404 detected."}]
+};
+const KEY="quietops-v1";
+let state = load() || structuredClone(SAMPLE);
+let openId = state.exceptions[0]?.id || null, selIdx = 0, lastUndo = null;
+
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));return s&&Array.isArray(s.exceptions)?s:null}catch(e){return null}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+const $=s=>document.querySelector(s);
+const money=n=>"$"+Math.round(n).toLocaleString("en-US");
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function ageFmt(m){return m<60?m+"m":m<1440?Math.floor(m/60)+"h "+(m%60?m%60+"m":""):Math.floor(m/1440)+"d "+Math.floor(m%1440/60)+"h"}
+function initials(n){return n.split(/[\s.]+/).filter(Boolean).slice(0,2).map(x=>x[0]).join("").toUpperCase()||"?"}
+function now(){return new Date().toTimeString().slice(0,5)}
+
+function visible(){
+  const q=$("#search").value.trim().toLowerCase(), sev=$("#sevFilter").value;
+  let list=state.exceptions.filter(e=>(!sev||e.severity===sev)&&(!q||(e.title+" "+e.cause+" "+e.owner+" "+e.id).toLowerCase().includes(q)));
+  list.sort((a,b)=>$("#sortSel").value==="age"?b.age-a.age:b.loss-a.loss);
+  return list;
+}
+function chart(e){
+  if(!e.today||!e.today.length) return '<p class="note">No trend data for imported rows — loss ranking still applies.</p>';
+  const w=460,h=150,p=26,all=[...e.today,...(e.baseline||[]),e.threshold||0],max=Math.max(...all)*1.15||1;
+  const X=i=>p+i*(w-2*p)/(e.today.length-1), Y=v=>h-p-(v/max)*(h-2*p);
+  const line=a=>a.map((v,i)=>(i?"L":"M")+X(i).toFixed(1)+" "+Y(v).toFixed(1)).join(" ");
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="${esc(e.metric||"trend")} today versus baseline">
+    ${e.threshold!=null?`<line x1="${p}" x2="${w-p}" y1="${Y(e.threshold)}" y2="${Y(e.threshold)}" stroke="#c0392b" stroke-dasharray="4 4" stroke-width="1"/><text x="${w-p}" y="${Y(e.threshold)-5}" text-anchor="end" font-size="10" fill="#c0392b">alert threshold</text>`:""}
+    ${e.baseline?`<path d="${line(e.baseline)}" fill="none" stroke="#c9c9c2" stroke-width="2"/>`:""}
+    <path d="${line(e.today)}" fill="none" stroke="#17181a" stroke-width="2.4"/>
+    <circle cx="${X(e.today.length-1)}" cy="${Y(e.today[e.today.length-1])}" r="4" fill="#c0392b"/>
+    <text x="${p}" y="${h-6}" font-size="10" fill="#9aa0a8">today (black) vs yesterday (grey)</text>
+    <text x="${w-p}" y="${h-6}" text-anchor="end" font-size="10" fill="#17181a" font-weight="700">${esc(e.metric||"")}: ${e.today[e.today.length-1]}</text></svg>`;
+}
+function render(){
+  const list=visible(), total=state.exceptions.reduce((s,e)=>s+e.loss,0), n=state.exceptions.length;
+  $("#headline").innerHTML = n===0 ? 'Nothing needs you. <span class="quiet">All quiet.</span>'
+    : `${n} thing${n>1?"s":""} need${n>1?"":"s"} you. <span class="quiet">Everything else is quiet.</span>`;
+  $("#leakTotal").textContent = money(total)+" / hr";
+  $("#leakTotal").style.color = total>0 ? "var(--red)" : "var(--green)";
+  $("#queueCount").textContent = list.length+" shown";
+  $("#workspaceLabel").textContent = state.workspace;
+  $("#emptyState").hidden = n!==0;
+  const snoozed=(state.snoozed||[]).filter(x=>x.until>Date.now());
+  if((state.snoozed||[]).length!==snoozed.length){const back=(state.snoozed||[]).filter(x=>x.until<=Date.now());back.forEach(x=>{delete x.until;state.exceptions.push(x)});state.snoozed=snoozed;}
+  if(n>0&&list.length===0){$("#queue").innerHTML='<div class="empty"><div class="big">No matches.</div><p>Nothing in the queue matches that filter. Clear the search to see everything that needs you.</p></div>';}
+  else if(snoozed.length){/* appended after queue render below */}
+  if(list.length)$("#queue").innerHTML = list.map((e,i)=>`
+   <div class="row ${e.id===openId?"open":""} ${i===selIdx?"sel":""}" data-id="${esc(e.id)}">
+    <button class="rowmain" data-act="toggle" aria-expanded="${e.id===openId}">
+      <span class="sev ${e.severity}"></span>
+      <span><span class="rtitle">${esc(e.title)}</span>
+        <div class="rmeta"><b>${esc(e.id)}</b> · ${esc(e.cause)} · open ${ageFmt(e.age)}</div></span>
+      <span class="owner"><span class="avatar">${initials(e.owner)}</span>${esc(e.owner)}</span>
+      <span class="loss"><div class="v num">${money(e.loss)}</div><div class="u">per hour</div></span>
+    </button>
+    <div class="detail"><div class="detailgrid">
+      <div><div class="dlabel">Evidence</div>${chart(e)}</div>
+      <div><div class="dlabel">Likely cause</div>
+        ${(e.hypotheses||[["Imported row — investigate manually",100]]).map(h=>`<div class="hyp"><span>${esc(h[0])}</span><span class="conf num">${h[1]}%</span></div>`).join("")}
+        <div class="dlabel">Before you act</div>
+        <div class="check">Impact quantified: ${money(e.loss)}/hr until resolved</div>
+        <div class="check">Fix is reversible and written to the audit log</div>
+        <div class="check">Owner ${esc(e.owner)} stays attached to the audit record</div>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn primary" data-act="fix">${esc(e.fix||"Mark resolved")} ⏎</button>
+      <button class="btn" data-act="snooze">Snooze 1h</button>
+      <button class="btn" data-act="assign">Reassign to me</button>
+      <span class="note">${esc(e.fixNote||"")}</span>
+    </div></div>
+   </div>`).join("");
+  $("#quietList").innerHTML = state.quiet.map(q=>`<div class="qrow"><span class="m">${esc(q[0])}</span><span class="v num">${esc(q[1])}</span></div>`).join("");
+  $("#auditLog").innerHTML = state.audit.slice().reverse().map(a=>`<div><span class="num">${esc(a.t)}</span> · ${a.text}</div>`).join("") || '<div>No actions yet.</div>';
+  save();
+}
+function toast(msg,undoFn){
+  const t=$("#toast"); lastUndo=undoFn||null;
+  t.innerHTML=`<span>${msg}</span>${undoFn?'<button id="undoBtn">Undo</button>':""}`;
+  t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),6000);
+  const u=$("#undoBtn"); if(u)u.onclick=()=>{lastUndo&&lastUndo();t.classList.remove("show")};
+}
+function act(kind,id){
+  const idx=state.exceptions.findIndex(e=>e.id===id); if(idx<0)return;
+  const e=state.exceptions[idx], snapshot=structuredClone(state);
+  if(kind==="fix"){state.exceptions.splice(idx,1);state.audit.push({t:now(),text:`<b>You</b> applied “${esc(e.fix||"Mark resolved")}” on ${esc(e.id)} — saving ${money(e.loss)}/hr.`});
+    openId=state.exceptions[0]?.id||null; render(); toast(`${e.id} resolved. ${money(e.loss)}/hr stopped leaking.`,()=>{state=snapshot;openId=id;render()});}
+  if(kind==="snooze"){state.exceptions.splice(idx,1);state.snoozed=state.snoozed||[];state.snoozed.push({...e,until:Date.now()+3600000});setTimeout(render,3600000);state.audit.push({t:now(),text:`<b>You</b> snoozed ${esc(e.id)} for 1 hour.`});
+    openId=state.exceptions[0]?.id||null; render(); toast(`${e.id} snoozed for 1 hour.`,()=>{state=snapshot;openId=id;render()});}
+  if(kind==="assign"){e.owner="You";state.audit.push({t:now(),text:`<b>You</b> took ownership of ${esc(e.id)}.`});render();toast(`${e.id} is yours now.`);}
+}
+$("#queue").addEventListener("click",ev=>{
+  const btn=ev.target.closest("[data-act]"); if(!btn)return;
+  const row=ev.target.closest(".row"), id=row?.dataset.id; if(!id)return;
+  if(btn.dataset.act==="toggle"){openId=openId===id?null:id;selIdx=visible().findIndex(e=>e.id===id);render();}
+  else act(btn.dataset.act,id);
+});
+["search","sevFilter","sortSel"].forEach(id=>$("#"+id).addEventListener("input",()=>{selIdx=0;render()}));
+document.addEventListener("keydown",ev=>{
+  if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))return;
+  const list=visible(); if(!list.length)return;
+  if(ev.key==="j"||ev.key==="J"){selIdx=Math.min(selIdx+1,list.length-1);render()}
+  if(ev.key==="k"||ev.key==="K"){selIdx=Math.max(selIdx-1,0);render()}
+  if(ev.key==="Enter"){openId=list[selIdx].id;render()}
+  if(ev.key==="r"||ev.key==="R"){act("fix",list[selIdx].id)}
+});
+function banner(msg,ok){const b=$("#banner");b.textContent=msg;b.className="banner "+(ok?"okb":"err");clearTimeout(b._h);b._h=setTimeout(()=>b.className="banner",7000)}
+$("#importBtn").onclick=()=>$("#fileInput").click();
+$("#fileInput").addEventListener("change",async ev=>{
+  const f=ev.target.files[0]; ev.target.value=""; if(!f)return;
+  try{
+    const text=await f.text(), lines=text.trim().split(/\r?\n/);
+    const head=lines[0].split(",").map(s=>s.trim().toLowerCase());
+    const need=["title","loss_per_hour"]; if(!need.every(k=>head.includes(k))) throw new Error("CSV needs at least title and loss_per_hour columns.");
+    const rows=lines.slice(1).filter(Boolean).map((ln,i)=>{
+      const c=[];let cur="",q=false;for(let j=0;j<ln.length;j++){const ch=ln[j];if(q){if(ch==='"'&&ln[j+1]==='"'){cur+='"';j++}else if(ch==='"')q=false;else cur+=ch}else if(ch==='"')q=true;else if(ch===","){c.push(cur.trim());cur=""}else cur+=ch}c.push(cur.trim());const get=k=>c[head.indexOf(k)]||"";
+      const loss=Number(get("loss_per_hour")); if(!get("title")||!(loss>=0)) throw new Error(`Row ${i+2} is missing a title or a valid loss_per_hour.`);
+      return {id:"IMP-"+(i+1),title:get("title"),cause:get("cause")||"Imported exception",loss,owner:get("owner")||"Unassigned",
+        severity:get("severity")==="critical"?"critical":"warning",age:Number(get("age_minutes"))||0,fix:"Mark resolved",fixNote:"Imported row"};
+    });
+    if(!rows.length) throw new Error("No data rows found in that CSV.");
+    state={workspace:f.name,exceptions:rows,quiet:SAMPLE.quiet,audit:[{t:now(),text:`<b>You</b> imported ${rows.length} exceptions from ${esc(f.name)}.`}]};
+    openId=rows[0].id; selIdx=0; render(); banner(`Imported ${rows.length} exceptions from ${f.name}. Queue re-ranked by loss per hour.`,true);
+  }catch(err){banner("Import failed: "+err.message+" Your current queue is unchanged.",false)}
+});
+$("#exportBtn").onclick=()=>{
+  const csv="time,event\n"+state.audit.map(a=>`"${a.t}","${a.text.replace(/<[^>]+>/g,"").replace(/"/g,'""')}"`).join("\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="quietops-audit.csv";a.click();URL.revokeObjectURL(a.href);
+  toast("Audit log exported.");
+};
+document.addEventListener("click",ev=>{if(ev.target.id==="resetBtn"){state=structuredClone(SAMPLE);openId=state.exceptions[0].id;selIdx=0;render();toast("Sample workspace restored.")}});
+render();
+</script>
+</body>
+</html>
