@@ -1,0 +1,12 @@
+version: 1
+frontend:
+  phases:
+    build:
+      commands:
+        - echo "Static app - no build step, no dependencies"
+  artifacts:
+    baseDirectory: app
+    files:
+      - '**/*'
+  cache:
+    paths: []
